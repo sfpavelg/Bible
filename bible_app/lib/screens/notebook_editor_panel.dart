@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:bible_app/notebook/notebook_repository.dart';
 import 'package:bible_app/providers/app_provider.dart';
 import 'package:bible_app/theme/bible_dark_palette.dart';
+import 'package:bible_app/theme/bible_light_palette.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -332,10 +333,12 @@ class NotebookEditorPanelState extends State<NotebookEditorPanel>
     final app = context.watch<AppProvider>();
     final fs = app.fontSize;
     final lh = app.lineHeight;
-    final hintColor = Theme.of(context).hintColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         isDark ? BibleDarkPalette.primaryText : null;
+    final hintColor = isDark
+        ? BibleDarkPalette.secondaryText.withValues(alpha: 0.55)
+        : BibleLightPalette.disabledText;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -362,6 +365,7 @@ class NotebookEditorPanelState extends State<NotebookEditorPanel>
           hintStyle: TextStyle(
             fontSize: fs,
             height: lh,
+            fontWeight: FontWeight.w400,
             color: hintColor,
           ),
         ),

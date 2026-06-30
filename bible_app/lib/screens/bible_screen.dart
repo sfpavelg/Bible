@@ -1328,26 +1328,38 @@ class _BibleScreenState extends State<BibleScreen> {
     _verseItemScrollController.jumpTo(index: index, alignment: 0.5);
   }
 
-  void _scheduleVerseFocus(
+  Future<void> _scheduleVerseFocus(
     int verseNum,
     int generation, {
     bool expectInitialScroll = false,
   }) {
+    final done = Completer<void>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || generation != _scrollToVerseGeneration) return;
+      if (!mounted || generation != _scrollToVerseGeneration) {
+        if (!done.isCompleted) done.complete();
+        return;
+      }
       if (!expectInitialScroll) {
         _jumpToVerseCentered(verseNum);
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || generation != _scrollToVerseGeneration) return;
+        if (!mounted || generation != _scrollToVerseGeneration) {
+          if (!done.isCompleted) done.complete();
+          return;
+        }
         _jumpToVerseCentered(verseNum);
         _pendingScrollVerse = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || generation != _scrollToVerseGeneration) return;
+          if (!mounted || generation != _scrollToVerseGeneration) {
+            if (!done.isCompleted) done.complete();
+            return;
+          }
           _highlightVerseTemporarily(verseNum);
+          if (!done.isCompleted) done.complete();
         });
       });
     });
+    return done.future;
   }
 
   Future<void> _scrollToVerse(int verseNum, {bool quick = false}) async {
@@ -1356,22 +1368,31 @@ class _BibleScreenState extends State<BibleScreen> {
     _pendingScrollVerse = verseNum;
     setState(() {});
     if (quick) {
-      _scheduleVerseFocusQuick(verseNum, generation);
+      await _scheduleVerseFocusQuick(verseNum, generation);
     } else {
-      _scheduleVerseFocus(verseNum, generation);
+      await _scheduleVerseFocus(verseNum, generation);
     }
   }
 
-  void _scheduleVerseFocusQuick(int verseNum, int generation) {
+  Future<void> _scheduleVerseFocusQuick(int verseNum, int generation) {
+    final done = Completer<void>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || generation != _scrollToVerseGeneration) return;
+      if (!mounted || generation != _scrollToVerseGeneration) {
+        if (!done.isCompleted) done.complete();
+        return;
+      }
       _jumpToVerseCentered(verseNum);
       _pendingScrollVerse = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || generation != _scrollToVerseGeneration) return;
+        if (!mounted || generation != _scrollToVerseGeneration) {
+          if (!done.isCompleted) done.complete();
+          return;
+        }
         _highlightVerseTemporarily(verseNum);
+        if (!done.isCompleted) done.complete();
       });
     });
+    return done.future;
   }
 
   String? _verseText(List<Map<String, dynamic>> verses, int verseNum) {

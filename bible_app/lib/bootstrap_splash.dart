@@ -9,18 +9,13 @@ class BootstrapSplash extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.maybeOf(context);
-    int? cacheSide;
-    if (mq != null) {
-      final logicalW = (mq.size.width - 96).clamp(100.0, 360.0);
-      cacheSide =
-          (logicalW * mq.devicePixelRatio).round().clamp(256, 640);
-    }
+    final cacheSide = ((mq?.devicePixelRatio ?? 1.0) * 96).round();
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
         child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 48),
+          child: SizedBox.square(
+            dimension: 96,
             child: Image.asset(
               'assets/branding/launch_logo.png',
               fit: BoxFit.contain,

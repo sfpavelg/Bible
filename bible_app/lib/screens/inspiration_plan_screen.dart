@@ -817,7 +817,7 @@ class _CustomDayEditorDialogState extends State<_CustomDayEditorDialog> {
   }
 
   Future<void> _addOrChangeVerse() async {
-    final choice = await _pickVerseRef(context);
+    final choice = await _showVerseAddMethodPanel(context);
     if (choice == null) return;
     setState(() {
       if (choice.random) {
@@ -842,7 +842,7 @@ class _CustomDayEditorDialogState extends State<_CustomDayEditorDialog> {
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty || !_hasVerseChoice) {
-      const message = 'Укажите название и выберите стих или «Случайный»';
+      const message = 'Укажите название и добавьте стих';
       setState(() => _validationHint = message);
       showAppBottomNotice(context, message);
       return;
@@ -1057,10 +1057,56 @@ class _CustomDayEditorDialogState extends State<_CustomDayEditorDialog> {
   }
 }
 
-Future<InspirationCustomDayVerseChoice?> _pickVerseRef(BuildContext context) async {
+enum _VerseAddMethod { random, specific }
+
+Future<InspirationCustomDayVerseChoice?> _showVerseAddMethodPanel(
+  BuildContext context,
+) async {
+  final method = await showAppChromePanelDialog<_VerseAddMethod>(
+    context: context,
+    child: Builder(
+      builder: (ctx) {
+        final titleColor = appChromeDialogTitleColor(ctx);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Добавить стих',
+                style: _panelDialogTitleStyle(ctx, titleColor),
+              ),
+              const SizedBox(height: 12),
+              AppChromeRectButton(
+                label: 'Случайный стих',
+                onPressed: () => Navigator.pop(ctx, _VerseAddMethod.random),
+              ),
+              const SizedBox(height: 8),
+              AppChromeRectButton(
+                label: 'Выбрать стих',
+                onPressed: () => Navigator.pop(ctx, _VerseAddMethod.specific),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+  if (method == null || !context.mounted) return null;
+  switch (method) {
+    case _VerseAddMethod.random:
+      return const InspirationCustomDayVerseChoice.random();
+    case _VerseAddMethod.specific:
+      return _pickSpecificVerseRef(context);
+  }
+}
+
+Future<InspirationCustomDayVerseChoice?> _pickSpecificVerseRef(
+  BuildContext context,
+) async {
   final bible = BibleService();
-  var isRandom = false;
-  String? book = BibleBook.books.first.name;
+  var book = BibleBook.books.first.name;
   var chapter = 1;
   var verse = 1;
 
@@ -1072,28 +1118,19 @@ Future<InspirationCustomDayVerseChoice?> _pickVerseRef(BuildContext context) asy
           final isDark = Theme.of(ctx).brightness == Brightness.dark;
           final titleColor =
               isDark ? BibleDarkPalette.titleGold : BibleLightPalette.primary;
-          if (!isRandom && book != null) {
-            final selectedBook = book!;
-            final verses = bible.getVerses(selectedBook, chapter);
-            final maxV = verses.isEmpty ? 1 : verses.last.verse;
-            if (verse > maxV) verse = maxV;
-          }
+          final verses = bible.getVerses(book, chapter);
+          final maxV = verses.isEmpty ? 1 : verses.last.verse;
+          if (verse > maxV) verse = maxV;
 
-          final bookLabel =
-              isRandom ? 'Случайный' : BibleService().getBookAbbreviation(book!);
+          final bookLabel = BibleService().getBookAbbreviation(book);
 
           Future<void> pickBook() async {
             final v = await showBibleBookPickerDialog(
               context: ctx,
-              selectedBook: isRandom ? null : book,
-              includeRandomOption: true,
-              randomSelected: isRandom,
+              selectedBook: book,
             );
-            if (v == inspirationRandomBookPickerValue) {
-              setLocal(() => isRandom = true);
-            } else if (v != null) {
+            if (v != null) {
               setLocal(() {
-                isRandom = false;
                 book = v;
                 chapter = 1;
                 verse = 1;
@@ -1102,11 +1139,9 @@ Future<InspirationCustomDayVerseChoice?> _pickVerseRef(BuildContext context) asy
           }
 
           Future<void> pickChapter() async {
-            if (isRandom || book == null) return;
-            final selectedBook = book!;
             final v = await showBibleChapterPickerDialog(
               context: ctx,
-              book: selectedBook,
+              book: book,
               selectedChapter: chapter,
             );
             if (v != null) {
@@ -1118,11 +1153,9 @@ Future<InspirationCustomDayVerseChoice?> _pickVerseRef(BuildContext context) asy
           }
 
           Future<void> pickVerse() async {
-            if (isRandom || book == null) return;
-            final selectedBook = book!;
             final v = await showBibleVersePickerDialog(
               context: ctx,
-              book: selectedBook,
+              book: book,
               chapter: chapter,
               selectedVerse: verse,
             );
@@ -1153,28 +1186,16 @@ Future<InspirationCustomDayVerseChoice?> _pickVerseRef(BuildContext context) asy
                       onTap: pickBook,
                     ),
                     const SizedBox(height: 8),
-                    Opacity(
-                      opacity: isRandom ? 0.45 : 1,
-                      child: IgnorePointer(
-                        ignoring: isRandom,
-                        child: AppChromePickerField(
-                          label: 'Глава',
-                          valueText: isRandom ? '—' : '$chapter',
-                          onTap: pickChapter,
-                        ),
-                      ),
+                    AppChromePickerField(
+                      label: 'Глава',
+                      valueText: '$chapter',
+                      onTap: pickChapter,
                     ),
                     const SizedBox(height: 8),
-                    Opacity(
-                      opacity: isRandom ? 0.45 : 1,
-                      child: IgnorePointer(
-                        ignoring: isRandom,
-                        child: AppChromePickerField(
-                          label: 'Стих',
-                          valueText: isRandom ? '—' : '$verse',
-                          onTap: pickVerse,
-                        ),
-                      ),
+                    AppChromePickerField(
+                      label: 'Стих',
+                      valueText: '$verse',
+                      onTap: pickVerse,
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -1190,24 +1211,16 @@ Future<InspirationCustomDayVerseChoice?> _pickVerseRef(BuildContext context) asy
                           child: AppChromeRectButton(
                             label: 'Готово',
                             onPressed: () {
-                              if (isRandom) {
-                                Navigator.pop(
-                                  ctx,
-                                  const InspirationCustomDayVerseChoice.random(),
-                                );
-                              } else {
-                                final selectedBook = book!;
-                                Navigator.pop(
-                                  ctx,
-                                  InspirationCustomDayVerseChoice.specific(
-                                    InspirationVerseRef(
-                                      book: selectedBook,
-                                      chapter: chapter,
-                                      verse: verse,
-                                    ),
+                              Navigator.pop(
+                                ctx,
+                                InspirationCustomDayVerseChoice.specific(
+                                  InspirationVerseRef(
+                                    book: book,
+                                    chapter: chapter,
+                                    verse: verse,
                                   ),
-                                );
-                              }
+                                ),
+                              );
                             },
                           ),
                         ),
